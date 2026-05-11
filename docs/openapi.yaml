@@ -1,0 +1,191 @@
+openapi: 3.1.0
+info:
+  title: MoneyOS Backend API
+  version: 0.1.0
+  description: Single-user India-first personal finance backend API.
+servers:
+  - url: http://localhost:8080
+security:
+  - ApiKeyAuth: []
+paths:
+  /healthz:
+    get:
+      security: []
+      responses:
+        "200":
+          description: Service is healthy.
+  /v1/uploads:
+    post:
+      summary: Upload a bank, credit card, or investment statement.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                statement_kind:
+                  type: string
+                  examples: [bank, credit_card, investment]
+                account_name:
+                  type: string
+      responses:
+        "201":
+          description: Upload parsed into an import batch that needs review.
+        "415":
+          description: Unsupported file type.
+  /v1/imports/{id}:
+    get:
+      summary: Get import batch status and parsed review items.
+      parameters:
+        - $ref: "#/components/parameters/ImportID"
+      responses:
+        "200":
+          description: Import batch.
+        "404":
+          description: Import not found.
+  /v1/imports/{id}/items/{itemID}:
+    patch:
+      summary: Correct a parsed item before approval.
+      parameters:
+        - $ref: "#/components/parameters/ImportID"
+        - name: itemID
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ParsedItemPatch"
+      responses:
+        "200":
+          description: Corrected item.
+  /v1/imports/{id}/approve:
+    post:
+      summary: Approve reviewed parsed items into the canonical ledger.
+      parameters:
+        - $ref: "#/components/parameters/ImportID"
+      responses:
+        "200":
+          description: Approval result with committed transactions, holdings, and liabilities.
+  /v1/dashboard:
+    get:
+      summary: Dashboard analytics for a month.
+      parameters:
+        - name: month
+          in: query
+          schema:
+            type: string
+            pattern: "^\\d{4}-\\d{2}$"
+      responses:
+        "200":
+          description: Net worth, cashflow, top categories, merchants, recurring payments, card dues, and investments.
+  /v1/assistant/query:
+    post:
+      summary: Ask an insights-only finance question.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [question]
+              properties:
+                question:
+                  type: string
+                month:
+                  type: string
+                  pattern: "^\\d{4}-\\d{2}$"
+      responses:
+        "200":
+          description: Answer grounded in approved ledger analytics.
+  /v1/reports/monthly:
+    post:
+      summary: Generate a monthly money report.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [month]
+              properties:
+                month:
+                  type: string
+                  pattern: "^\\d{4}-\\d{2}$"
+      responses:
+        "200":
+          description: Monthly report.
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-MoneyOS-API-Key
+  parameters:
+    ImportID:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+  schemas:
+    ParsedItemPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        kind:
+          type: string
+          enum: [transaction, holding, liability, credit_card_due]
+        account_name:
+          type: string
+        account_kind:
+          type: string
+        date:
+          type: string
+          format: date
+        description:
+          type: string
+        merchant:
+          type: string
+        category:
+          type: string
+        subcategory:
+          type: string
+        direction:
+          type: string
+          enum: [income, expense, investment, transfer, liability_payment]
+        amount_minor:
+          type: integer
+        currency:
+          type: string
+        instrument_name:
+          type: string
+        instrument_symbol:
+          type: string
+        quantity:
+          type: number
+        invested_amount_minor:
+          type: integer
+        current_value_minor:
+          type: integer
+        allocation_class:
+          type: string
+        due_date:
+          type: string
+          format: date
+        due_amount_minor:
+          type: integer
+        payment_status:
+          type: string
+        status:
+          type: string
+          enum: [parsed, corrected, approved, skipped]
+

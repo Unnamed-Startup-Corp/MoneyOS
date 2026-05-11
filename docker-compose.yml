@@ -1,0 +1,46 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    profiles: ["local-db"]
+    environment:
+      POSTGRES_DB: moneyos
+      POSTGRES_USER: moneyos
+      POSTGRES_PASSWORD: moneyos
+    ports:
+      - "5432:5432"
+    volumes:
+      - moneyos-postgres:/var/lib/postgresql/data
+      - ./migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U moneyos -d moneyos"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      MONEYOS_HTTP_ADDR: ${MONEYOS_HTTP_ADDR:-:8080}
+      MONEYOS_UPLOAD_DIR: /app/data/uploads
+      MONEYOS_MIGRATIONS_DIR: /app/migrations
+      MONEYOS_MAX_UPLOAD_BYTES: ${MONEYOS_MAX_UPLOAD_BYTES:-26214400}
+      MONEYOS_API_KEY: ${MONEYOS_API_KEY:-dev-moneyos-key}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
+      OPENAI_EXTRACTION_MODEL: ${OPENAI_EXTRACTION_MODEL:-gpt-5.4-mini}
+      OPENAI_INSIGHT_MODEL: ${OPENAI_INSIGHT_MODEL:-gpt-5.5}
+      OPENAI_TIMEOUT_SECONDS: ${OPENAI_TIMEOUT_SECONDS:-60}
+      MONEYOS_LOG_LEVEL: ${MONEYOS_LOG_LEVEL:-info}
+      DATABASE_URL: ${DATABASE_URL:-}
+    ports:
+      - "${MONEYOS_HOST_PORT:-8080}:8080"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - moneyos-uploads:/app/data/uploads
+
+volumes:
+  moneyos-postgres:
+  moneyos-uploads:

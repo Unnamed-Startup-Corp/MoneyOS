@@ -1,0 +1,6 @@
+data/
+tmp/
+*.log
+*.exe
+.env
+.DS_Store
